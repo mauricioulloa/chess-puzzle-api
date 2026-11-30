@@ -5,6 +5,7 @@ mod common;
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use chess_puzzle_api::api::origin::Origin;
 use chess_puzzle_api::api::query::{PuzzleFilter, Sampler, ThemesMode};
 use chess_puzzle_api::api::routes;
 use chess_puzzle_api::auth::keys::KeyStore;
@@ -533,7 +534,7 @@ async fn a_configured_public_url_wins_over_the_host_reached() {
         sampler,
         permissive_auth(),
         &[],
-        Some("https://chess.example.org"),
+        Some(Origin::parse("https://chess.example.org").unwrap()),
     )
     .oneshot(
         Request::builder()

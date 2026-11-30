@@ -3,6 +3,7 @@ pub mod docs;
 pub mod errors;
 pub mod handlers;
 pub mod models;
+pub mod origin;
 pub mod pages;
 pub mod query;
 pub mod routes;

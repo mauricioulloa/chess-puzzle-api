@@ -1,4 +1,5 @@
 use crate::api::handlers::{self, SharedState};
+use crate::api::origin::Origin;
 use crate::auth::middleware::{self, AuthState};
 use crate::mcp::PuzzleTools;
 use axum::Router;
@@ -19,7 +20,7 @@ pub fn router(
     sampler: SharedState,
     auth: Arc<AuthState>,
     mcp_allowed_hosts: &[String],
-    public_url: Option<&str>,
+    public_url: Option<Origin>,
 ) -> Router {
     // Static segments take priority over `{id}`, so `/random` is not swallowed
     // by the lookup route. `random_is_not_swallowed_by_the_id_route` pins that.
@@ -73,7 +74,7 @@ pub fn router(
         .with_state(Arc::new(handlers::Site {
             sampler,
             anonymous_limit: auth.anonymous_limit(),
-            public_url: public_url.map(str::to_string),
+            public_url,
         }));
 
     // Read-only and public, so any origin may call it from a browser.

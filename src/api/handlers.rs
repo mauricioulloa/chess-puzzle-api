@@ -1,6 +1,7 @@
 use crate::api::docs::{self, ApiDoc};
 use crate::api::errors::{ApiError, ApiResult, ErrorBody};
 use crate::api::models::*;
+use crate::api::origin::Origin;
 use crate::api::pages::{self, SiteFacts};
 use crate::api::query::{
     DEFAULT_TOLERANCE, PIECES_CEILING, PIECES_FLOOR, PuzzleFilter, PuzzleRow, RATING_CEILING,
@@ -570,7 +571,7 @@ pub struct Site {
     /// Overrides the address reconstructed from the request. Without it, a
     /// service reachable on two hostnames names each as canonical and splits
     /// its search ranking between them.
-    pub public_url: Option<String>,
+    pub public_url: Option<Origin>,
 }
 
 pub type SiteState = Arc<Site>;
@@ -579,7 +580,10 @@ fn site_facts(site: &Site, headers: &HeaderMap) -> SiteFacts {
     SiteFacts {
         puzzles: site.sampler.total_puzzles(),
         themes: site.sampler.catalog.len(),
-        base_url: site.public_url.clone().unwrap_or_else(|| base_url(headers)),
+        base_url: match &site.public_url {
+            Some(origin) => origin.as_str().to_string(),
+            None => base_url(headers),
+        },
         anonymous_limit: site.anonymous_limit,
         max_count: MAX_COUNT,
     }
