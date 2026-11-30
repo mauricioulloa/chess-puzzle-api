@@ -16,3 +16,6 @@
 
 # The runbook for the live deployment stays local.
 OPERATING.md
+
+# Personal Claude Code overrides; the shared settings live in .claude/settings.json.
+.claude/settings.local.json
