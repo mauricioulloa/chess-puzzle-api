@@ -17,6 +17,9 @@ primary_region = "iad"
   RUST_LOG = "chess_puzzle_api=info"
   # Without this /mcp refuses every caller as a DNS-rebinding attempt.
   MCP_ALLOWED_HOSTS = "chess.mauriulloa.com,chess-puzzle-api.fly.dev"
+  # The fly.dev name serves the same pages; without this each host claims to
+  # be canonical and search ranking is split between them.
+  PUBLIC_URL = "https://chess.mauriulloa.com"
 
 [[mounts]]
   source = "puzzle_data"

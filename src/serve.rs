@@ -48,6 +48,29 @@ pub struct ServeArgs {
     /// 403 to every caller.
     #[arg(long, env = "MCP_ALLOWED_HOSTS", value_delimiter = ',')]
     pub mcp_allowed_hosts: Vec<String>,
+
+    /// The address the public pages name as canonical, e.g.
+    /// `https://puzzles.example.org`.
+    ///
+    /// Without it they quote whatever host they were reached on, which is
+    /// right until a deployment answers on two names (a custom domain and the
+    /// platform's own), and each then claims to be the original.
+    #[arg(long, env = "PUBLIC_URL", value_parser = parse_public_url)]
+    pub public_url: Option<String>,
+}
+
+/// An absolute http(s) address, stored without a trailing slash so paths can
+/// be appended to it directly.
+fn parse_public_url(raw: &str) -> Result<String, String> {
+    let url = raw.trim_end_matches('/');
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .ok_or_else(|| format!("{raw} must start with https:// or http://"))?;
+    if rest.is_empty() || rest.contains('/') {
+        return Err(format!("{raw} must be a bare origin, without a path"));
+    }
+    Ok(url.to_string())
 }
 
 /// How often buffered usage counts are written and stale rate-limit windows
@@ -112,7 +135,16 @@ pub async fn run(args: ServeArgs) -> Result<()> {
     tokio::spawn(maintenance(Arc::clone(&auth)));
 
     let sampler = Arc::new(Sampler::new(pool, catalog));
-    let app = routes::router(sampler, Arc::clone(&auth), &args.mcp_allowed_hosts);
+    if let Some(public_url) = &args.public_url {
+        tracing::info!("public pages name {public_url} as canonical");
+    }
+
+    let app = routes::router(
+        sampler,
+        Arc::clone(&auth),
+        &args.mcp_allowed_hosts,
+        args.public_url.as_deref(),
+    );
 
     let listener = TcpListener::bind(&args.bind)
         .await
@@ -181,4 +213,27 @@ async fn shutdown_signal() {
         signal = terminate => signal,
     };
     tracing::info!("received {signal}, shutting down");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_public_url_loses_its_trailing_slash() {
+        assert_eq!(
+            parse_public_url("https://chess.example.org/").unwrap(),
+            "https://chess.example.org"
+        );
+    }
+
+    #[test]
+    fn a_public_url_needs_a_scheme() {
+        assert!(parse_public_url("chess.example.org").is_err());
+    }
+
+    #[test]
+    fn a_public_url_is_an_origin_not_a_page() {
+        assert!(parse_public_url("https://example.org/chess").is_err());
+    }
 }

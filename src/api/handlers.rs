@@ -1,4 +1,4 @@
-use crate::api::docs::{ApiDoc, DOCS_HTML};
+use crate::api::docs::{self, ApiDoc};
 use crate::api::errors::{ApiError, ApiResult, ErrorBody};
 use crate::api::models::*;
 use crate::api::pages::{self, SiteFacts};
@@ -503,8 +503,47 @@ pub async fn openapi() -> Json<utoipa::openapi::OpenApi> {
 }
 
 /// A rendered reference, for humans.
-pub async fn docs() -> Html<&'static str> {
-    Html(DOCS_HTML)
+pub async fn docs(State(site): State<SiteState>, headers: HeaderMap) -> Html<String> {
+    Html(docs::docs_page(&site_facts(&site, &headers).base_url))
+}
+
+/// Served at `/favicon.ico` too: browsers and crawlers request that path
+/// whatever the page declares, and every current one accepts an SVG there.
+const FAVICON: &[u8] = include_bytes!("assets/favicon.svg");
+
+/// Long enough that a returning visitor does not refetch it, short enough
+/// that a new icon reaches them within a day.
+const ASSET_CACHE: &str = "public, max-age=86400";
+
+pub async fn favicon() -> ([(HeaderName, &'static str); 2], &'static [u8]) {
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml"),
+            (header::CACHE_CONTROL, ASSET_CACHE),
+        ],
+        FAVICON,
+    )
+}
+
+/// The card a shared link previews as. A committed PNG rather than an image
+/// rendered here: X and Facebook reject SVG, and rasterising on the server
+/// would put an image library in the binary for one fixed picture. Rebuild it
+/// from `assets/og.svg` with headless Chrome after editing the source:
+///
+/// ```text
+/// chrome --headless --hide-scrollbars --window-size=1200,630 \
+///        --screenshot=og.png file://$PWD/og.svg
+/// ```
+const SHARE_IMAGE: &[u8] = include_bytes!("assets/og.png");
+
+pub async fn share_image() -> ([(HeaderName, &'static str); 2], &'static [u8]) {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, ASSET_CACHE),
+        ],
+        SHARE_IMAGE,
+    )
 }
 
 /// Reconstructs the URL callers reached us on, so the landing page and
@@ -528,6 +567,10 @@ fn base_url(headers: &HeaderMap) -> String {
 pub struct Site {
     pub sampler: SharedState,
     pub anonymous_limit: u32,
+    /// Overrides the address reconstructed from the request. Without it, a
+    /// service reachable on two hostnames names each as canonical and splits
+    /// its search ranking between them.
+    pub public_url: Option<String>,
 }
 
 pub type SiteState = Arc<Site>;
@@ -536,7 +579,7 @@ fn site_facts(site: &Site, headers: &HeaderMap) -> SiteFacts {
     SiteFacts {
         puzzles: site.sampler.total_puzzles(),
         themes: site.sampler.catalog.len(),
-        base_url: base_url(headers),
+        base_url: site.public_url.clone().unwrap_or_else(|| base_url(headers)),
         anonymous_limit: site.anonymous_limit,
         max_count: MAX_COUNT,
     }
@@ -555,6 +598,28 @@ pub async fn llms_txt(
     (
         [(header::CONTENT_TYPE, "text/markdown; charset=utf-8")],
         pages::llms_txt(&site_facts(&site, &headers)),
+    )
+}
+
+/// Tells crawlers where the sitemap is.
+pub async fn robots_txt(
+    State(site): State<SiteState>,
+    headers: HeaderMap,
+) -> ([(HeaderName, &'static str); 1], String) {
+    (
+        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+        pages::robots_txt(&site_facts(&site, &headers)),
+    )
+}
+
+/// The pages a search engine should know about.
+pub async fn sitemap_xml(
+    State(site): State<SiteState>,
+    headers: HeaderMap,
+) -> ([(HeaderName, &'static str); 1], String) {
+    (
+        [(header::CONTENT_TYPE, "application/xml; charset=utf-8")],
+        pages::sitemap_xml(&site_facts(&site, &headers)),
     )
 }
 

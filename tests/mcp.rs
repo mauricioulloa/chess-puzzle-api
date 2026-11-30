@@ -22,7 +22,7 @@ fn harness() -> (TempDir, Arc<Sampler>, Arc<AuthState>) {
 }
 
 async fn rpc(sampler: &Arc<Sampler>, auth: &Arc<AuthState>, body: Value) -> Value {
-    let response = routes::router(Arc::clone(sampler), Arc::clone(auth), &[])
+    let response = routes::router(Arc::clone(sampler), Arc::clone(auth), &[], None)
         .oneshot(
             Request::builder()
                 .method("POST")
@@ -257,7 +257,7 @@ async fn a_public_hostname_must_be_allowed_explicitly() {
         let sampler = Arc::clone(&sampler);
         let auth = Arc::clone(&auth);
         async move {
-            routes::router(sampler, auth, &hosts)
+            routes::router(sampler, auth, &hosts, None)
                 .oneshot(
                     Request::builder()
                         .method("POST")
@@ -308,7 +308,7 @@ async fn agents_share_the_rate_limit() {
         1,
         false,
     ));
-    let app = routes::router(sampler, auth, &[]);
+    let app = routes::router(sampler, auth, &[], None);
 
     let mut statuses = Vec::new();
     for _ in 0..2 {
