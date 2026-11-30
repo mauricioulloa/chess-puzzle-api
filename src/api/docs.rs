@@ -55,12 +55,15 @@ pub struct ApiDoc;
 /// The alternative, vendoring Swagger UI into the binary, adds a download to
 /// every build — including the Docker build — to ship a page most callers
 /// never open. The spec itself is served locally and is what tooling consumes.
-pub const DOCS_HTML: &str = r#"<!doctype html>
-<html>
+const DOCS_HTML: &str = r#"<!doctype html>
+<html lang="en">
   <head>
-    <title>chess-puzzle-api</title>
+    <title>chess-puzzle-api reference</title>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Reference for a free HTTP and MCP API serving random chess puzzles by rating and theme, from the Lichess database." />
+    <link rel="canonical" href="__BASE__/docs">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   </head>
   <body>
     <script id="api-reference" data-url="/openapi.json"></script>
@@ -68,6 +71,11 @@ pub const DOCS_HTML: &str = r#"<!doctype html>
   </body>
 </html>
 "#;
+
+/// The page, naming the host it was reached on as its canonical URL.
+pub fn docs_page(base_url: &str) -> String {
+    DOCS_HTML.replace("__BASE__", base_url)
+}
 
 /// The spec as pretty-printed JSON, exactly as `openapi.json` holds it.
 pub fn spec_json() -> anyhow::Result<String> {

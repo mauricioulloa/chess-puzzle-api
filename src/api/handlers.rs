@@ -1,4 +1,4 @@
-use crate::api::docs::{ApiDoc, DOCS_HTML};
+use crate::api::docs::{self, ApiDoc};
 use crate::api::errors::{ApiError, ApiResult, ErrorBody};
 use crate::api::models::*;
 use crate::api::pages::{self, SiteFacts};
@@ -503,8 +503,26 @@ pub async fn openapi() -> Json<utoipa::openapi::OpenApi> {
 }
 
 /// A rendered reference, for humans.
-pub async fn docs() -> Html<&'static str> {
-    Html(DOCS_HTML)
+pub async fn docs(headers: HeaderMap) -> Html<String> {
+    Html(docs::docs_page(&base_url(&headers)))
+}
+
+/// Served at `/favicon.ico` too: browsers and crawlers request that path
+/// whatever the page declares, and every current one accepts an SVG there.
+const FAVICON: &[u8] = include_bytes!("assets/favicon.svg");
+
+/// Long enough that a returning visitor does not refetch it, short enough
+/// that a new icon reaches them within a day.
+const ASSET_CACHE: &str = "public, max-age=86400";
+
+pub async fn favicon() -> ([(HeaderName, &'static str); 2], &'static [u8]) {
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml"),
+            (header::CACHE_CONTROL, ASSET_CACHE),
+        ],
+        FAVICON,
+    )
 }
 
 /// Reconstructs the URL callers reached us on, so the landing page and

@@ -269,6 +269,18 @@ mod tests {
     }
 
     #[test]
+    fn the_structured_data_is_valid_json() {
+        // A syntax error here fails silently: search engines just ignore it.
+        let html = landing(&facts());
+        let start = html.find(r#"<script type="application/ld+json">"#).unwrap();
+        let body = &html[start..];
+        let json = &body[body.find('{').unwrap()..body.find("</script>").unwrap()];
+        let parsed: serde_json::Value = serde_json::from_str(json).unwrap();
+        assert_eq!(parsed["url"], "https://example.org/");
+        assert_eq!(parsed["isAccessibleForFree"], true);
+    }
+
+    #[test]
     fn robots_txt_allows_everything_and_names_the_sitemap() {
         let text = robots_txt(&facts());
         assert!(text.starts_with("User-agent: *\n"));

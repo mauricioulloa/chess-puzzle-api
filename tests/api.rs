@@ -457,6 +457,45 @@ async fn sitemap_lists_absolute_urls_for_the_public_pages() {
     assert!(body.contains("<loc>https://puzzles.example.org/docs</loc>"));
 }
 
+#[tokio::test]
+async fn the_landing_page_names_its_canonical_url_and_describes_itself() {
+    let (_dir, sampler) = fixture_sampler();
+    let (_, body) = raw_on_host(sampler, "/", "puzzles.example.org").await;
+
+    assert!(body.contains(r#"<link rel="canonical" href="https://puzzles.example.org/">"#));
+    assert!(body.contains(r#"<meta property="og:url" content="https://puzzles.example.org/">"#));
+    assert!(body.contains(r#"<script type="application/ld+json">"#));
+    assert!(body.contains(r#"<link rel="icon" href="/favicon.svg""#));
+}
+
+#[tokio::test]
+async fn the_docs_page_names_its_canonical_url() {
+    let (_dir, sampler) = fixture_sampler();
+    let (status, body) = raw_on_host(sampler, "/docs", "puzzles.example.org").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(r#"<link rel="canonical" href="https://puzzles.example.org/docs">"#));
+}
+
+#[tokio::test]
+async fn the_favicon_is_served_as_svg() {
+    let (_dir, sampler) = fixture_sampler();
+    let (status, content_type, body) = raw(sampler, "/favicon.svg").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(content_type, "image/svg+xml");
+    assert!(body.starts_with("<svg"));
+}
+
+#[tokio::test]
+async fn the_icon_path_browsers_guess_is_not_a_404() {
+    let (_dir, sampler) = fixture_sampler();
+    let (status, content_type, _) = raw(sampler, "/favicon.ico").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(content_type, "image/svg+xml");
+}
+
 #[test]
 fn dataset_statistics_are_computed_once() {
     let (_dir, sampler) = fixture_sampler();
