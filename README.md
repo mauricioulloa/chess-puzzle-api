@@ -166,9 +166,19 @@ different slice, and `--force` to rebuild over an existing file; a schema
 change means rebuilding. `serve` reads `PUZZLES_DB`, `API_DB`, `BIND_ADDR`,
 `ANONYMOUS_LIMIT`, `TRUST_PROXY_HEADERS`, `MCP_ALLOWED_HOSTS` and
 `PUBLIC_URL`. Set `MCP_ALLOWED_HOSTS` to your domain or `/mcp` refuses every
-caller as a rebinding attempt. Set `PUBLIC_URL` (e.g. `https://example.org`)
-if the service answers on more than one hostname, so its pages all name the
-same canonical address.
+caller as a rebinding attempt.
+
+Set `PUBLIC_URL` (or `serve --public-url https://example.org`) if the
+service answers on more than one hostname, so its pages all name the same
+canonical address. It must be a bare `http` or `https` origin: no path,
+query, fragment or credentials, and the server refuses to start otherwise.
+Without it, the pages use the request's `Host`, and trust
+`X-Forwarded-Proto` only with `TRUST_PROXY_HEADERS`.
+
+Besides `/`, `/docs` and `/llms.txt`, the service serves what search engines
+and link previews look for: `/robots.txt`, `/sitemap.xml` (listing `/` and
+`/docs`), `/favicon.svg` and `/og.png`, the image a shared link previews
+with. After deploying, check that each one names your domain.
 
 `keys create --label "..."` mints an API key; only its hash is stored, so it
 is printed once and cannot be recovered.
