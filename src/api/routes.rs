@@ -60,6 +60,7 @@ pub fn router(sampler: SharedState, auth: Arc<AuthState>, mcp_allowed_hosts: &[S
         .route("/sitemap.xml", get(handlers::sitemap_xml))
         .route("/favicon.svg", get(handlers::favicon))
         .route("/favicon.ico", get(handlers::favicon))
+        .route("/og.png", get(handlers::share_image))
         .route("/health", get(handlers::health))
         .route("/openapi.json", get(handlers::openapi))
         .route("/docs", get(handlers::docs))

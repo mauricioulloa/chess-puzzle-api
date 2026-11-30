@@ -496,6 +496,36 @@ async fn the_icon_path_browsers_guess_is_not_a_404() {
     assert_eq!(content_type, "image/svg+xml");
 }
 
+#[tokio::test]
+async fn a_shared_link_previews_with_an_absolute_image() {
+    let (_dir, sampler) = fixture_sampler();
+    let (_, body) = raw_on_host(sampler, "/", "puzzles.example.org").await;
+
+    assert!(
+        body.contains(r#"<meta property="og:image" content="https://puzzles.example.org/og.png">"#)
+    );
+    assert!(body.contains(r#"<meta name="twitter:card" content="summary_large_image">"#));
+}
+
+#[tokio::test]
+async fn the_share_image_is_served_as_png() {
+    let (_dir, sampler) = fixture_sampler();
+    let response = routes::router(sampler, permissive_auth(), &[])
+        .oneshot(
+            Request::builder()
+                .uri("/og.png")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("request");
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["content-type"], "image/png");
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    assert!(bytes.starts_with(b"\x89PNG"));
+}
+
 #[test]
 fn dataset_statistics_are_computed_once() {
     let (_dir, sampler) = fixture_sampler();

@@ -525,6 +525,27 @@ pub async fn favicon() -> ([(HeaderName, &'static str); 2], &'static [u8]) {
     )
 }
 
+/// The card a shared link previews as. A committed PNG rather than an image
+/// rendered here: X and Facebook reject SVG, and rasterising on the server
+/// would put an image library in the binary for one fixed picture. Rebuild it
+/// from `assets/og.svg` with headless Chrome after editing the source:
+///
+/// ```text
+/// chrome --headless --hide-scrollbars --window-size=1200,630 \
+///        --screenshot=og.png file://$PWD/og.svg
+/// ```
+const SHARE_IMAGE: &[u8] = include_bytes!("assets/og.png");
+
+pub async fn share_image() -> ([(HeaderName, &'static str); 2], &'static [u8]) {
+    (
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, ASSET_CACHE),
+        ],
+        SHARE_IMAGE,
+    )
+}
+
 /// Reconstructs the URL callers reached us on, so the landing page and
 /// llms.txt quote working examples instead of a hard-coded hostname that is
 /// wrong everywhere except one deployment.
