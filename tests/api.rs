@@ -26,7 +26,7 @@ fn permissive_auth() -> Arc<AuthState> {
 }
 
 async fn get(sampler: Arc<Sampler>, uri: &str) -> (StatusCode, Value) {
-    let response = routes::router(sampler, permissive_auth(), &[])
+    let response = routes::router(sampler, permissive_auth(), &[], None)
         .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
         .await
         .expect("request");
@@ -334,7 +334,7 @@ async fn the_board_is_opt_in() {
 // --- discovery -----------------------------------------------------------
 
 async fn raw(sampler: Arc<Sampler>, uri: &str) -> (StatusCode, String, String) {
-    let response = routes::router(sampler, permissive_auth(), &[])
+    let response = routes::router(sampler, permissive_auth(), &[], None)
         .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
         .await
         .expect("request");
@@ -385,7 +385,7 @@ async fn llms_txt_is_served_as_markdown() {
 #[tokio::test]
 async fn discovery_pages_quote_the_host_they_were_reached_on() {
     let (_dir, sampler) = fixture_sampler();
-    let response = routes::router(sampler, permissive_auth(), &[])
+    let response = routes::router(sampler, permissive_auth(), &[], None)
         .oneshot(
             Request::builder()
                 .uri("/llms.txt")
@@ -412,7 +412,7 @@ async fn discovery_pages_quote_the_host_they_were_reached_on() {
 }
 
 async fn raw_on_host(sampler: Arc<Sampler>, uri: &str, host: &str) -> (StatusCode, String) {
-    let response = routes::router(sampler, permissive_auth(), &[])
+    let response = routes::router(sampler, permissive_auth(), &[], None)
         .oneshot(
             Request::builder()
                 .uri(uri)
@@ -510,7 +510,7 @@ async fn a_shared_link_previews_with_an_absolute_image() {
 #[tokio::test]
 async fn the_share_image_is_served_as_png() {
     let (_dir, sampler) = fixture_sampler();
-    let response = routes::router(sampler, permissive_auth(), &[])
+    let response = routes::router(sampler, permissive_auth(), &[], None)
         .oneshot(
             Request::builder()
                 .uri("/og.png")
@@ -524,6 +524,31 @@ async fn the_share_image_is_served_as_png() {
     assert_eq!(response.headers()["content-type"], "image/png");
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     assert!(bytes.starts_with(b"\x89PNG"));
+}
+
+#[tokio::test]
+async fn a_configured_public_url_wins_over_the_host_reached() {
+    let (_dir, sampler) = fixture_sampler();
+    let response = routes::router(
+        sampler,
+        permissive_auth(),
+        &[],
+        Some("https://chess.example.org"),
+    )
+    .oneshot(
+        Request::builder()
+            .uri("/")
+            .header("host", "chess-puzzle-api.fly.dev")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await
+    .expect("request");
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let body = String::from_utf8_lossy(&bytes);
+
+    assert!(body.contains(r#"<link rel="canonical" href="https://chess.example.org/">"#));
+    assert!(!body.contains("fly.dev"));
 }
 
 #[test]

@@ -13,8 +13,14 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 /// `mcp_allowed_hosts` are the public hostnames `/mcp` answers to, beyond the
-/// loopback names rmcp allows out of the box (see `ServeArgs`).
-pub fn router(sampler: SharedState, auth: Arc<AuthState>, mcp_allowed_hosts: &[String]) -> Router {
+/// loopback names rmcp allows out of the box, and `public_url` is the one
+/// address the public pages name as canonical (see `ServeArgs` for both).
+pub fn router(
+    sampler: SharedState,
+    auth: Arc<AuthState>,
+    mcp_allowed_hosts: &[String],
+    public_url: Option<&str>,
+) -> Router {
     // Static segments take priority over `{id}`, so `/random` is not swallowed
     // by the lookup route. `random_is_not_swallowed_by_the_id_route` pins that.
     let api = Router::new()
@@ -67,6 +73,7 @@ pub fn router(sampler: SharedState, auth: Arc<AuthState>, mcp_allowed_hosts: &[S
         .with_state(Arc::new(handlers::Site {
             sampler,
             anonymous_limit: auth.anonymous_limit(),
+            public_url: public_url.map(str::to_string),
         }));
 
     // Read-only and public, so any origin may call it from a browser.

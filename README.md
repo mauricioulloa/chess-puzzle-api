@@ -164,8 +164,11 @@ cargo run --release -- serve
 `import` takes `--min-popularity`, `--min-plays` and `--limit` if you want a
 different slice, and `--force` to rebuild over an existing file; a schema
 change means rebuilding. `serve` reads `PUZZLES_DB`, `API_DB`, `BIND_ADDR`,
-`ANONYMOUS_LIMIT`, `TRUST_PROXY_HEADERS` and `MCP_ALLOWED_HOSTS` — set the
-last one to your domain or `/mcp` refuses every caller as a rebinding attempt.
+`ANONYMOUS_LIMIT`, `TRUST_PROXY_HEADERS`, `MCP_ALLOWED_HOSTS` and
+`PUBLIC_URL`. Set `MCP_ALLOWED_HOSTS` to your domain or `/mcp` refuses every
+caller as a rebinding attempt. Set `PUBLIC_URL` (e.g. `https://example.org`)
+if the service answers on more than one hostname, so its pages all name the
+same canonical address.
 
 `keys create --label "..."` mints an API key; only its hash is stored, so it
 is printed once and cannot be recovered.

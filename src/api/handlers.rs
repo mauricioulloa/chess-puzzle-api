@@ -503,8 +503,8 @@ pub async fn openapi() -> Json<utoipa::openapi::OpenApi> {
 }
 
 /// A rendered reference, for humans.
-pub async fn docs(headers: HeaderMap) -> Html<String> {
-    Html(docs::docs_page(&base_url(&headers)))
+pub async fn docs(State(site): State<SiteState>, headers: HeaderMap) -> Html<String> {
+    Html(docs::docs_page(&site_facts(&site, &headers).base_url))
 }
 
 /// Served at `/favicon.ico` too: browsers and crawlers request that path
@@ -567,6 +567,10 @@ fn base_url(headers: &HeaderMap) -> String {
 pub struct Site {
     pub sampler: SharedState,
     pub anonymous_limit: u32,
+    /// Overrides the address reconstructed from the request. Without it, a
+    /// service reachable on two hostnames names each as canonical and splits
+    /// its search ranking between them.
+    pub public_url: Option<String>,
 }
 
 pub type SiteState = Arc<Site>;
@@ -575,7 +579,7 @@ fn site_facts(site: &Site, headers: &HeaderMap) -> SiteFacts {
     SiteFacts {
         puzzles: site.sampler.total_puzzles(),
         themes: site.sampler.catalog.len(),
-        base_url: base_url(headers),
+        base_url: site.public_url.clone().unwrap_or_else(|| base_url(headers)),
         anonymous_limit: site.anonymous_limit,
         max_count: MAX_COUNT,
     }
