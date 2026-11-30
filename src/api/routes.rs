@@ -75,6 +75,7 @@ pub fn router(
             sampler,
             anonymous_limit: auth.anonymous_limit(),
             public_url,
+            trust_proxy_headers: auth.trusts_proxy_headers(),
         }));
 
     // Read-only and public, so any origin may call it from a browser.

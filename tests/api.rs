@@ -552,6 +552,69 @@ async fn a_configured_public_url_wins_over_the_host_reached() {
     assert!(!body.contains("fly.dev"));
 }
 
+async fn page_behind(uri: &str, host: &str, proto: &str, trust_proxy_headers: bool) -> String {
+    let (_dir, sampler) = fixture_sampler();
+    let auth = Arc::new(AuthState::new(
+        KeyStore::in_memory().expect("key store"),
+        u32::MAX,
+        trust_proxy_headers,
+    ));
+    let response = routes::router(sampler, auth, &[], None)
+        .oneshot(
+            Request::builder()
+                .uri(uri)
+                .header("host", host)
+                .header("x-forwarded-proto", proto)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("request");
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    String::from_utf8_lossy(&bytes).to_string()
+}
+
+#[tokio::test]
+async fn a_hostile_host_header_never_reaches_the_markup() {
+    let hostile = r#"evil.example"><script>alert(1)</script>"#;
+    for uri in ["/", "/docs", "/sitemap.xml"] {
+        let body = page_behind(uri, hostile, "https", false).await;
+        assert!(
+            !body.contains("<script>alert"),
+            "{uri} echoed the Host header"
+        );
+        assert!(
+            !body.contains("evil.example"),
+            "{uri} trusted an invalid Host"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_host_header_carrying_a_path_is_not_an_origin() {
+    let body = page_behind("/robots.txt", "evil.example/landing?x=", "https", false).await;
+    assert!(!body.contains("evil.example"));
+}
+
+#[tokio::test]
+async fn the_forwarded_scheme_is_ignored_without_a_trusted_proxy() {
+    let body = page_behind("/robots.txt", "puzzles.example.org", "http", false).await;
+    assert!(body.contains("Sitemap: https://puzzles.example.org/sitemap.xml"));
+}
+
+#[tokio::test]
+async fn a_trusted_proxy_can_say_the_request_was_plain_http() {
+    let body = page_behind("/robots.txt", "puzzles.example.org", "http", true).await;
+    assert!(body.contains("Sitemap: http://puzzles.example.org/sitemap.xml"));
+}
+
+#[tokio::test]
+async fn a_forged_scheme_is_ignored_even_from_a_trusted_proxy() {
+    let body = page_behind("/", "puzzles.example.org", r#"javascript"><b"#, true).await;
+    assert!(!body.contains("javascript"));
+    assert!(body.contains(r#"<link rel="canonical" href="https://puzzles.example.org/">"#));
+}
+
 #[test]
 fn dataset_statistics_are_computed_once() {
     let (_dir, sampler) = fixture_sampler();

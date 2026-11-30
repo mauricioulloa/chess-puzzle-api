@@ -57,6 +57,10 @@ impl AuthState {
         self.anonymous_limit
     }
 
+    pub fn trusts_proxy_headers(&self) -> bool {
+        self.trust_proxy_headers
+    }
+
     /// Forgets rate-limit windows for callers that have gone away.
     pub fn prune(&self) {
         self.limiter.prune();

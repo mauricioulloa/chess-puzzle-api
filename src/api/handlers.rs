@@ -1,7 +1,7 @@
 use crate::api::docs::{self, ApiDoc};
 use crate::api::errors::{ApiError, ApiResult, ErrorBody};
 use crate::api::models::*;
-use crate::api::origin::Origin;
+use crate::api::origin::{Origin, Scheme};
 use crate::api::pages::{self, SiteFacts};
 use crate::api::query::{
     DEFAULT_TOLERANCE, PIECES_CEILING, PIECES_FLOOR, PuzzleFilter, PuzzleRow, RATING_CEILING,
@@ -550,17 +550,41 @@ pub async fn share_image() -> ([(HeaderName, &'static str); 2], &'static [u8]) {
 /// Reconstructs the URL callers reached us on, so the landing page and
 /// llms.txt quote working examples instead of a hard-coded hostname that is
 /// wrong everywhere except one deployment.
-fn base_url(headers: &HeaderMap) -> String {
+///
+/// Both headers are the caller's to write, so neither is used unchecked: a
+/// `Host` that is not a valid host falls back to the local default rather
+/// than reaching the markup, and `X-Forwarded-Proto` counts only from a
+/// trusted proxy, the same rule the rate limiter applies to the client
+/// address.
+fn request_origin(headers: &HeaderMap, trust_proxy_headers: bool) -> Origin {
     let host = headers
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
-        .unwrap_or("localhost:8080");
-    let is_local = host.starts_with("localhost") || host.starts_with("127.0.0.1");
-    let scheme = headers
+        .unwrap_or(LOCAL_HOST);
+    let scheme = forwarded_scheme(headers, trust_proxy_headers).unwrap_or(
+        if host.starts_with("localhost") || host.starts_with("127.0.0.1") {
+            Scheme::Http
+        } else {
+            Scheme::Https
+        },
+    );
+    Origin::of_host(scheme, host).unwrap_or_else(|_| local_origin())
+}
+
+const LOCAL_HOST: &str = "localhost:8080";
+
+fn local_origin() -> Origin {
+    Origin::of_host(Scheme::Http, LOCAL_HOST).expect("the local default is a valid origin")
+}
+
+fn forwarded_scheme(headers: &HeaderMap, trust_proxy_headers: bool) -> Option<Scheme> {
+    if !trust_proxy_headers {
+        return None;
+    }
+    headers
         .get("x-forwarded-proto")
         .and_then(|value| value.to_str().ok())
-        .unwrap_or(if is_local { "http" } else { "https" });
-    format!("{scheme}://{host}")
+        .and_then(Scheme::parse)
 }
 
 /// What the public pages need: the dataset, and the configured limit they
@@ -572,6 +596,8 @@ pub struct Site {
     /// service reachable on two hostnames names each as canonical and splits
     /// its search ranking between them.
     pub public_url: Option<Origin>,
+    /// Whether `X-Forwarded-Proto` comes from a proxy rather than the caller.
+    pub trust_proxy_headers: bool,
 }
 
 pub type SiteState = Arc<Site>;
@@ -582,7 +608,9 @@ fn site_facts(site: &Site, headers: &HeaderMap) -> SiteFacts {
         themes: site.sampler.catalog.len(),
         base_url: match &site.public_url {
             Some(origin) => origin.as_str().to_string(),
-            None => base_url(headers),
+            None => request_origin(headers, site.trust_proxy_headers)
+                .as_str()
+                .to_string(),
         },
         anonymous_limit: site.anonymous_limit,
         max_count: MAX_COUNT,
