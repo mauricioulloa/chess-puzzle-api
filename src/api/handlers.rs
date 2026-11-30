@@ -558,6 +558,28 @@ pub async fn llms_txt(
     )
 }
 
+/// Tells crawlers where the sitemap is.
+pub async fn robots_txt(
+    State(site): State<SiteState>,
+    headers: HeaderMap,
+) -> ([(HeaderName, &'static str); 1], String) {
+    (
+        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+        pages::robots_txt(&site_facts(&site, &headers)),
+    )
+}
+
+/// The pages a search engine should know about.
+pub async fn sitemap_xml(
+    State(site): State<SiteState>,
+    headers: HeaderMap,
+) -> ([(HeaderName, &'static str); 1], String) {
+    (
+        [(header::CONTENT_TYPE, "application/xml; charset=utf-8")],
+        pages::sitemap_xml(&site_facts(&site, &headers)),
+    )
+}
+
 #[utoipa::path(
     get,
     path = "/v1/usage",

@@ -100,6 +100,31 @@ project is not affiliated with or endorsed by Lichess.
     )
 }
 
+/// Nothing is disallowed: the landing page draws its puzzle from `/v1/`, and
+/// a crawler barred from it would render an empty board.
+pub fn robots_txt(facts: &SiteFacts) -> String {
+    format!(
+        "User-agent: *\nAllow: /\n\nSitemap: {}/sitemap.xml\n",
+        facts.base_url
+    )
+}
+
+/// The pages written for people. The API's JSON is not listed: it is not
+/// something a search result should land on.
+const SITEMAP_PATHS: &[&str] = &["/", "/docs"];
+
+pub fn sitemap_xml(facts: &SiteFacts) -> String {
+    let urls: String = SITEMAP_PATHS
+        .iter()
+        .map(|path| format!("  <url><loc>{}{path}</loc></url>\n", facts.base_url))
+        .collect();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n\
+         {urls}</urlset>\n"
+    )
+}
+
 /// 3128032 is hard to read; 3,128,032 is not.
 fn thousands(value: i64) -> String {
     let digits = value.abs().to_string();
@@ -241,6 +266,25 @@ mod tests {
                 "an early project should say where to send complaints"
             );
         }
+    }
+
+    #[test]
+    fn robots_txt_allows_everything_and_names_the_sitemap() {
+        let text = robots_txt(&facts());
+        assert!(text.starts_with("User-agent: *\n"));
+        assert!(!text.contains("Disallow"));
+        assert!(text.contains("Sitemap: https://example.org/sitemap.xml"));
+    }
+
+    #[test]
+    fn the_sitemap_is_a_urlset_of_absolute_urls() {
+        let xml = sitemap_xml(&facts());
+        assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset"));
+        assert_eq!(
+            xml.matches("<loc>https://example.org/").count(),
+            SITEMAP_PATHS.len()
+        );
+        assert!(xml.trim_end().ends_with("</urlset>"));
     }
 
     #[test]

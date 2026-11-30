@@ -56,6 +56,8 @@ pub fn router(sampler: SharedState, auth: Arc<AuthState>, mcp_allowed_hosts: &[S
     let public = Router::new()
         .route("/", get(handlers::landing))
         .route("/llms.txt", get(handlers::llms_txt))
+        .route("/robots.txt", get(handlers::robots_txt))
+        .route("/sitemap.xml", get(handlers::sitemap_xml))
         .route("/health", get(handlers::health))
         .route("/openapi.json", get(handlers::openapi))
         .route("/docs", get(handlers::docs))

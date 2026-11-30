@@ -411,6 +411,52 @@ async fn discovery_pages_quote_the_host_they_were_reached_on() {
     assert!(!body.contains("localhost"));
 }
 
+async fn raw_on_host(sampler: Arc<Sampler>, uri: &str, host: &str) -> (StatusCode, String) {
+    let response = routes::router(sampler, permissive_auth(), &[])
+        .oneshot(
+            Request::builder()
+                .uri(uri)
+                .header("host", host)
+                .header("x-forwarded-proto", "https")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("request");
+    let status = response.status();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    (status, String::from_utf8_lossy(&bytes).to_string())
+}
+
+#[tokio::test]
+async fn robots_txt_points_at_the_sitemap_on_the_host_reached() {
+    let (_dir, sampler) = fixture_sampler();
+    let (status, body) = raw_on_host(sampler, "/robots.txt", "puzzles.example.org").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("Sitemap: https://puzzles.example.org/sitemap.xml"));
+}
+
+#[tokio::test]
+async fn sitemap_lists_absolute_urls_for_the_public_pages() {
+    let (_dir, sampler) = fixture_sampler();
+    let (status, content_type, _) = raw(Arc::clone(&sampler), "/sitemap.xml").await;
+    let (_, body) = raw_on_host(sampler, "/sitemap.xml", "puzzles.example.org").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        content_type.starts_with("application/xml"),
+        "got {content_type}"
+    );
+    assert!(body.contains("<loc>https://puzzles.example.org/</loc>"));
+    assert!(body.contains("<loc>https://puzzles.example.org/docs</loc>"));
+}
+
 #[test]
 fn dataset_statistics_are_computed_once() {
     let (_dir, sampler) = fixture_sampler();
